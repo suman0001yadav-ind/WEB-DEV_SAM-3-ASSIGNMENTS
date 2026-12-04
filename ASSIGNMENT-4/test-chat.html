@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secure Connect - Chat Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 650px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f3f6fb;
+    }
+
+    h1 { color: #0b1f3a; }
+
+    input, button {
+      padding: 12px;
+      margin: 6px 0;
+      box-sizing: border-box;
+    }
+
+    input { width: 100%; }
+
+    button {
+      background: #1d4ed8;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    #messages {
+      background: white;
+      border: 1px solid #ddd;
+      height: 280px;
+      overflow-y: auto;
+      padding: 15px;
+      margin-top: 15px;
+    }
+
+    .status { font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <h1>Secure Connect Chat</h1>
+
+  <p class="status" id="status">Disconnected</p>
+
+  <input
+    type="password"
+    id="token"
+    placeholder="Paste your JWT token"
+  >
+
+  <button onclick="connectChat()">Connect</button>
+
+  <div id="messages"></div>
+
+  <input
+    type="text"
+    id="message"
+    placeholder="Type your message..."
+  >
+
+  <button onclick="sendMessage()">Send Message</button>
+
+  <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+
+  <script>
+    let socket;
+
+    function connectChat() {
+      const token = document.getElementById("token").value.trim();
+
+      if (!token) {
+        alert("Please enter your JWT token");
+        return;
+      }
+
+      if (socket) socket.disconnect();
+
+      socket = io("http://localhost:5000", {
+        auth: { token }
+      });
+
+      socket.on("connect", () => {
+        document.getElementById("status").textContent =
+          "Connected successfully!";
+      });
+
+      socket.on("connect_error", (error) => {
+        document.getElementById("status").textContent =
+          "Connection failed: " + error.message;
+      });
+
+      socket.on("chat:message", (data) => {
+        const messages = document.getElementById("messages");
+        const item = document.createElement("p");
+
+        item.textContent =
+          data.sender + ": " + data.message;
+
+        messages.appendChild(item);
+        messages.scrollTop = messages.scrollHeight;
+      });
+
+      socket.on("disconnect", () => {
+        document.getElementById("status").textContent =
+          "Disconnected";
+      });
+    }
+
+    function sendMessage() {
+      const input = document.getElementById("message");
+      const message = input.value.trim();
+
+      if (!socket || !socket.connected) {
+        alert("Connect to chat first");
+        return;
+      }
+
+      if (!message) return;
+
+      socket.emit("chat:send", { message });
+      input.value = "";
+    }
+  </script>
+
+</body>
+</html>
